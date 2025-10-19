@@ -128,6 +128,7 @@ const GlobalStyles = `
       border-radius: 50%;
       box-shadow: inset 0 0 20px var(--canvas-shadow);
       transition: background-color 0.3s ease;
+      touch-action: none; /* Prevent default touch actions like scrolling */
   }
 
   .controls {
@@ -244,6 +245,17 @@ const CircleCanvas: React.FC = () => {
         y: e.clientY - rect.top,
       };
     };
+
+    const getTouchPosition = (e: React.TouchEvent) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return { x: 0, y: 0 };
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches[0] || e.changedTouches[0];
+        return {
+            x: touch.clientX - rect.left,
+            y: touch.clientY - rect.top,
+        };
+    };
   
     const handleMouseDown = (e: React.MouseEvent) => {
       if (isDrawing) return;
@@ -280,6 +292,46 @@ const CircleCanvas: React.FC = () => {
       setDrawnLength(lengthInPixels);
       drawCircle(true); 
       drawLine(startPoint, pos);
+    };
+
+    const handleTouchStart = (e: React.TouchEvent) => {
+        e.preventDefault();
+        if (isDrawing) return;
+        resetDrawing();
+        const pos = getTouchPosition(e);
+        setStartPoint(pos);
+        setIsDrawing(true);
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+        e.preventDefault();
+        if (!isDrawing || !startPoint) return;
+        const context = getCanvasContext();
+        if (!context) return;
+        const pos = getTouchPosition(e);
+        drawCircle();
+        context.beginPath();
+        context.moveTo(startPoint.x, startPoint.y);
+        context.lineTo(pos.x, pos.y);
+        context.strokeStyle = '#f48fb1';
+        context.lineWidth = 2;
+        context.stroke();
+    };
+
+    const handleTouchEnd = (e: React.TouchEvent) => {
+        e.preventDefault();
+        if (!isDrawing || !startPoint) return;
+        const context = getCanvasContext();
+        if (!context) return;
+        const pos = getTouchPosition(e);
+        setEndPoint(pos);
+        setIsDrawing(false);
+        const lengthInPixels = Math.sqrt(
+            Math.pow(pos.x - startPoint.x, 2) + Math.pow(pos.y - startPoint.y, 2)
+        );
+        setDrawnLength(lengthInPixels);
+        drawCircle(true);
+        drawLine(startPoint, pos);
     };
   
     const resetDrawing = () => {
@@ -361,6 +413,9 @@ const CircleCanvas: React.FC = () => {
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
           />
           <div className="controls">
               <button onClick={resetDrawing}>다시하기</button>
@@ -405,4 +460,3 @@ function App() {
 }
 
 export default App;
-
